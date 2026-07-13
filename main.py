@@ -16,7 +16,6 @@ class CSVDataLoader:
     """
     A utility class to handle CSV data ingestion from a specified directory.
     """
-
     def __init__(self, directory_path):
         """
         Initializes the CSVDataLoader with a directory path where CSV files are stored.
@@ -30,8 +29,7 @@ class CSVDataLoader:
         full_path = os.path.join(self.directory, "data", file_name)
 
         if not os.path.exists(full_path):
-            raise FileNotFoundError(
-                f"Critical Error: Target file not found at {full_path}")
+            raise FileNotFoundError(f"Critical Error: Target file not found at {full_path}")
 
         # Read the CSV file into a DataFrame
         df = pd.read_csv(full_path)
@@ -50,7 +48,6 @@ class DatabaseManager:
     """
     A class to manage database interactions, including dynamic table creation and data insertion.
     """
-
     def __init__(self, connection_string: str):
         """
         Initializes the DatabaseManager with a connection string for the SQL database.
@@ -63,10 +60,7 @@ class DatabaseManager:
         Dynamically creates a SQLAlchemy model class based on the structure of the provided DataFrame.
         """
         # Define the fields for the new table, starting with an auto-incrementing primary key
-        fields = {
-            '__tablename__': table_name,
-            'id': Column(Integer, primary_key=True, autoincrement=True)
-        }
+        fields = {'__tablename__': table_name, 'id': Column(Integer, primary_key=True, autoincrement=True)}
 
         # Iterate over the DataFrame columns and create corresponding SQLAlchemy Column objects
         for col_name in dataframe.columns:
@@ -85,17 +79,13 @@ class DatabaseManager:
         Base.metadata.create_all(self.engine)
 
         # Use pandas' to_sql method to insert the DataFrame into the database, replacing any existing table with the same name
-        df.to_sql(table_name, con=self.engine,
-                  if_exists='replace', index=False)
-        print(
-            f"[Database] Successfully populated table '{table_name}' inside the schema.")
-
+        df.to_sql(table_name, con=self.engine, if_exists='replace', index=False)
+        print(f"[Database] Successfully populated table '{table_name}' inside the schema.")
 
 class LeastSquaresOptimizer:
     """
     A class to perform Least-Squares optimization to find the best-fitting ideal function for each training dataset.
     """
-
     def __init__(self, train_df, ideal_df):
         self.train_df = train_df
         self.ideal_df = ideal_df
@@ -111,12 +101,9 @@ class LeastSquaresOptimizer:
         print("\n=== [DIAGNOSTIC] Starting Fitness Matrix Evaluation ===")
 
         # Checkpoint 1: Print the dimensions and columns of the training and ideal DataFrames for initial verification
-        print(
-            f"[Check 1] Training DataFrame Dimensions: {self.train_df.shape}")
-        print(
-            f"[Check 1] Training Columns Found: {list(self.train_df.columns)}")
-        print(
-            f"[Check 1] Ideal DataFrame Dimensions:    {self.ideal_df.shape}")
+        print(f"[Check 1] Training DataFrame Dimensions: {self.train_df.shape}")
+        print(f"[Check 1] Training Columns Found: {list(self.train_df.columns)}")
+        print(f"[Check 1] Ideal DataFrame Dimensions:    {self.ideal_df.shape}")
 
         # Checkpoint 2: Ensure that the 'X' coordinate axis is present in both DataFrames
         assert 'X' in self.train_df.columns, "Assertion Failed: 'X' missing from training data headers!"
@@ -173,6 +160,78 @@ class LeastSquaresOptimizer:
 
         print("\n=== [DIAGNOSTIC] Optimization Matrix Complete ===")
         return self.selected_functions
+
+class DataValidationError(Exception):
+    """Raised when incoming test rows violate structural expectations."""
+    pass
+
+class MappingThresholdExceeded(Exception):
+    """Raised when a test point falls outside the allowed deviation threshold."""
+    pass
+
+class TestDataEvaluator:
+    """
+    Evaluates the performance of the selected ideal functions against the test dataset.
+    """
+    def __init__(self, test_df, ideal_df, selected_funcs, max_train_deviations):
+        self.test_df = test_df
+        self.ideal_df = ideal_df
+        self.selected_funcs = selected_funcs  # Format: {'Y1': 'Y35', ...}
+        self.max_train_deviations = max_train_deviations  # Format: {'Y35': 0.123, ...}
+        self.mapped_results = []
+
+    def evaluate_pipeline(self):
+        """
+        Evaluates the selected ideal functions against the test dataset.
+        """
+        print("\n=== Starting Test Data Streaming & Evaluation ===")
+        sqrt_2 = np.sqrt(2)
+
+        # Iterate over each row in the test DataFrame
+        for idx, row in self.test_df.iterrows():
+            x_val = row['X']
+            y_val = row['Y']
+
+            # Find the corresponding row in the ideal DataFrame based on the X-coordinate
+            ideal_row = self.ideal_df[self.ideal_df['X'] == x_val]
+            
+            if ideal_row.empty:
+                # Raise an error if the X-coordinate is not found in the ideal DataFrame
+                raise DataValidationError(f"Missing X-coordinate mapping in reference data for X={x_val}")
+
+            best_match_func = None
+            min_deviation = float('inf')
+
+            # Evaluate each selected ideal function
+            for train_col, ideal_col in self.selected_funcs.items():
+                ideal_y = ideal_row[ideal_col].values[0]
+                current_dev = np.abs(y_val - ideal_y)
+                
+                # Calculate the maximum allowed deviation based on the training data's maximum deviation for this ideal function
+                max_allowed_dev = self.max_train_deviations[ideal_col] * sqrt_2
+
+                if current_dev <= max_allowed_dev:
+                    # Update the best match if this function has a smaller deviation
+                    if current_dev < min_deviation:
+                        min_deviation = current_dev
+                        best_match_func = ideal_col
+
+            # Append the result if a matching ideal function was found
+            if best_match_func is not None:
+                self.mapped_results.append({
+                    'X (test func)': x_val,
+                    'Y (test func)': y_val,
+                    'Delta Y (test func)': min_deviation,
+                    'No. of ideal func': best_match_func})
+            else:
+                # If no ideal function matched within the allowed deviation, pass and continue to the next test point. IF WISHED, a warning could be logged here for further analysis.
+                # print(f"[WARN] Test point at X={x_val} with Y={y_val} exceeded all deviation thresholds. No ideal function matched.")
+                pass
+
+        # Convert the mapped results into a DataFrame for easier analysis and return it
+        results_df = pd.DataFrame(self.mapped_results)
+        print(f"[Success] Stream processing finished. Mapped {len(results_df)} out of {len(self.test_df)} test entries.")
+        return results_df
     
 
 # --- Initial Testing Execution Block ---
@@ -196,10 +255,10 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"\n[Execution Failure] Ingestion halted: {e}")
 
-    # ─── CONNECTION STRING CONFIGURATION ──────────────────────────────────────
+    # ─── CONNECTION STRING CONFIGURATION ──────────────────────────────────
     # The connection string is set to use SQLite for local database storage. 
     CONNECTION_URI = "sqlite:///pwpwa_data.db"
-    # ──────────────────────────────────────────────────────────────────────────
+    # ──────────────────────────────────────────────────────────────────────
     
     try:
         # 1. Initialize the DatabaseManager with the connection string
@@ -211,7 +270,6 @@ if __name__ == "__main__":
         db_manager.save_dataframe(ideal_df, "ideal_functions")
 
         print("\nStep 2 Completed Successfully. Structural data is safely stored in SQL.")
-
     except Exception as e:
         print(f"\n[Execution Failure] Database phase halted: {e}")
     
@@ -223,7 +281,27 @@ if __name__ == "__main__":
 
         print(f"\nChosen Ideal Functions Mapping: {chosen_functions}")
         print("\nStep 3 Completed Successfully. Ideal functions are chosen and margins calculated.")
-        
     except Exception as e:
         print(f"\n[Execution Failure] Optimization phase halted: {e}")
     
+    try:
+        # 4. Evaluate the test dataset against the selected ideal functions and their maximum deviations
+        print("\n--- Starting Test Evaluation Phase ---")
+        evaluator = TestDataEvaluator(test_df=test_df, ideal_df=ideal_df,
+                                      selected_funcs=chosen_functions,
+                                      max_train_deviations=optimizer.max_train_deviations)
+        results_df = evaluator.evaluate_pipeline()
+
+        print(f"\nMapped Results DataFrame:\n{results_df.head()}")
+        print("\nStep 4 Completed Successfully. Test data evaluation finished.")
+    except Exception as e:
+        print(f"\n[Execution Failure] Test evaluation phase halted: {e}")
+    
+    try:
+        # 5. Save the evaluation results to the database for further analysis or reporting
+        print("\n--- Saving Evaluation Results to Database ---")
+        db_manager.save_dataframe(results_df, "evaluation_results")
+
+        print("\nStep 5 Completed Successfully. Evaluation results are stored in SQL.")
+    except Exception as e:
+        print(f"\n[Execution Failure] Saving evaluation results halted: {e}")  
