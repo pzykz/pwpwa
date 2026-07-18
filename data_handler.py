@@ -38,11 +38,14 @@ class CSVDataLoader:
         Raises:
             FileNotFoundError: If the specified CSV file does not exist in the given directory.
         """
-        full_path = os.path.join(self.directory, "data", file_name)
+        full_path = os.path.join(self.directory, 
+                                "data", # Ensures that the 'data' subdirectory is included in the path
+                                file_name)
 
         if not os.path.exists(full_path):
             raise FileNotFoundError(f"Critical Error: Target file not found at {full_path}")
 
+        # Read the CSV file into a DataFrame and normalize the headers
         df = pd.read_csv(full_path)
         df.columns = df.columns.str.strip().str.upper()
 
@@ -77,5 +80,6 @@ class DatabaseManager:
         # Ensure that the database tables are created before saving the DataFrame
         Base.metadata.create_all(self.engine)
 
+        # Persist the DataFrame to the database, replacing any existing data in the specified table
         df.to_sql(table_name, con=self.engine, if_exists='replace', index=False)
         print(f"[Database] Successfully populated table '{table_name}' inside the schema.")
