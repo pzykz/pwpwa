@@ -4,78 +4,81 @@ Automated Data Ingestion and Function Analysis Pipeline
 """
 
 # Import necessary libraries for data manipulation, database interaction, and visualization
-import os
+# import os
 import numpy as np
 import pandas as pd
-from sqlalchemy.orm import declarative_base
-from sqlalchemy import String, create_engine, Column, Float, Integer
+from sqlalchemy import create_engine
+from models import Base, TrainingDataTable, TestDataMappingsTable
+from data_handler import CSVDataLoader, DatabaseManager  # , LeastSquaresOptimizer, TestDataEvaluator, BokehVisualizer
+# from sqlalchemy.orm import declarative_base
+# from sqlalchemy import String, create_engine, Column, Float, Integer
 from bokeh.plotting import figure, output_file, save
 from bokeh.layouts import gridplot
 
 
-Base = declarative_base()
+# Base = declarative_base()
 
-# ─── 1. DATABASE CLASSES
-class BaseTable(Base):
-    """Abstract base class for database tables. Contains common attributes and configurations."""
-    __abstract__ = True
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    X = Column(Float, nullable=False)
+# # ─── 1. DATABASE CLASSES
+# class BaseTable(Base):
+#     """Abstract base class for database tables. Contains common attributes and configurations."""
+#     __abstract__ = True
+#     id = Column(Integer, primary_key=True, autoincrement=True)
+#     X = Column(Float, nullable=False)
 
-class TrainingDataTable(BaseTable):
-    """Inherits from BaseTable. Represents Table 1 structure."""
-    __tablename__ = "training_data"
-    Y1 = Column(Float, nullable=False)
-    Y2 = Column(Float, nullable=False)
-    Y3 = Column(Float, nullable=False)
-    Y4 = Column(Float, nullable=False)
+# class TrainingDataTable(BaseTable):
+#     """Inherits from BaseTable. Represents Table 1 structure."""
+#     __tablename__ = "training_data"
+#     Y1 = Column(Float, nullable=False)
+#     Y2 = Column(Float, nullable=False)
+#     Y3 = Column(Float, nullable=False)
+#     Y4 = Column(Float, nullable=False)
 
-class TestDataMappingsTable(BaseTable):
-    """Inherits from BaseTable. Represents Table 3 structure."""
-    __tablename__ = "test_data_mappings"
-    Y = Column(Float, nullable=False)
-    Delta_Y = Column(Float, nullable=False)
-    No_of_ideal_func = Column(String, nullable=False)
+# class TestDataMappingsTable(BaseTable):
+#     """Inherits from BaseTable. Represents Table 3 structure."""
+#     __tablename__ = "test_data_mappings"
+#     Y = Column(Float, nullable=False)
+#     Delta_Y = Column(Float, nullable=False)
+#     No_of_ideal_func = Column(String, nullable=False)
 
-# ─── 2. DATA INGESTION & STORAGE CLASSES
-class CSVDataLoader:
-    """A utility class to handle CSV data ingestion from a specified directory."""
+# # ─── 2. DATA INGESTION & STORAGE CLASSES
+# class CSVDataLoader:
+#     """A utility class to handle CSV data ingestion from a specified directory."""
 
-    def __init__(self, directory_path):
-        """Initializes the CSVDataLoader with a directory path where CSV files are stored."""
-        self.directory = directory_path
+#     def __init__(self, directory_path):
+#         """Initializes the CSVDataLoader with a directory path where CSV files are stored."""
+#         self.directory = directory_path
 
-    def load_csv(self, file_name):
-        """Loads a CSV file from the specified directory and returns it as a pandas DataFrame."""
-        full_path = os.path.join(self.directory, "data", file_name)
+#     def load_csv(self, file_name):
+#         """Loads a CSV file from the specified directory and returns it as a pandas DataFrame."""
+#         full_path = os.path.join(self.directory, "data", file_name)
 
-        if not os.path.exists(full_path):
-            raise FileNotFoundError(f"Critical Error: Target file not found at {full_path}")
+#         if not os.path.exists(full_path):
+#             raise FileNotFoundError(f"Critical Error: Target file not found at {full_path}")
 
-        # Read the CSV file into a DataFrame
-        df = pd.read_csv(full_path)
+#         # Read the CSV file into a DataFrame
+#         df = pd.read_csv(full_path)
 
-        # Standardize column names by stripping whitespace and converting to uppercase for consistency
-        df.columns = df.columns.str.strip().str.upper()
+#         # Standardize column names by stripping whitespace and converting to uppercase for consistency
+#         df.columns = df.columns.str.strip().str.upper()
 
-        print(f"[Reading] Successfully loaded '{file_name}' with shape {df.shape}")
-        return df
+#         print(f"[Reading] Successfully loaded '{file_name}' with shape {df.shape}")
+#         return df
 
-class DatabaseManager:
-    """A class to manage database interactions, including dynamic table creation and data insertion."""
+# class DatabaseManager:
+#     """A class to manage database interactions, including dynamic table creation and data insertion."""
 
-    def __init__(self, connection_string):
-        """Initializes the DatabaseManager with a connection string for the database."""
-        self.engine = create_engine(connection_string)
+#     def __init__(self, connection_string):
+#         """Initializes the DatabaseManager with a connection string for the database."""
+#         self.engine = create_engine(connection_string)
 
-    def save_dataframe(self, df, table_name):
-        """Saves a pandas DataFrame to the specified table in the database. If the table does not exist, it will be created."""
-        # Create the table in the database if it doesn't already exist
-        Base.metadata.create_all(self.engine)
+#     def save_dataframe(self, df, table_name):
+#         """Saves a pandas DataFrame to the specified table in the database. If the table does not exist, it will be created."""
+#         # Create the table in the database if it doesn't already exist
+#         Base.metadata.create_all(self.engine)
 
-        # Insert the DataFrame into the specified table, replacing it if it already exists
-        df.to_sql(table_name, con=self.engine, if_exists='replace', index=False)
-        print(f"[Database] Successfully populated table '{table_name}' inside the schema.")
+#         # Insert the DataFrame into the specified table, replacing it if it already exists
+#         df.to_sql(table_name, con=self.engine, if_exists='replace', index=False)
+#         print(f"[Database] Successfully populated table '{table_name}' inside the schema.")
 
 # ─── 3. MATHEMATICAL CLASSES (Least-Squares)
 class LeastSquaresOptimizer:
